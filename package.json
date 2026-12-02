@@ -1,6 +1,6 @@
 {
   "name": "cornerstone-signatures",
-  "version": "2.1.11",
+  "version": "2.1.12",
   "description": "Self-hosted Microsoft 365 email signature management",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -31,7 +31,7 @@
   },
   "overrides": {
     "adm-zip": "0.6.1",
-    "glob": "14.0.2",
-    "minimatch": "11.0.4"
+    "glob": "14.0.7",
+    "minimatch": "11.0.10"
   }
 }
