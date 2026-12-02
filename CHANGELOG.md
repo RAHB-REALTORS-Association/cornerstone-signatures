@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Updated the transitive `glob` and `minimatch` overrides to 14.0.7 and 11.0.10 to resolve newly reported security advisories that Dependabot could not fix through the previous exact pins.
+
 ## 2.1.11
 
 - Updated `@azure/msal-browser` to 5.30.0, `express-rate-limit` to 8.7.5, and `jose` to 6.2.18, and rebuilt the committed Outlook add-in bundles.
