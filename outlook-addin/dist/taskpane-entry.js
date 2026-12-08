@@ -3470,7 +3470,7 @@
 
   // node_modules/@azure/msal-common/dist-browser/packageMetadata.mjs
   var name = "@azure/msal-common";
-  var version = "16.17.0";
+  var version = "16.18.0";
 
   // node_modules/@azure/msal-common/dist-browser/error/CacheErrorCodes.mjs
   var CacheErrorCodes_exports = {};
@@ -4688,7 +4688,7 @@
       appVersion: ""
     }
   };
-  function buildClientConfiguration({ authOptions: userAuthOptions, systemOptions: userSystemOptions, loggerOptions: userLoggerOption, storageInterface: storageImplementation, networkInterface: networkImplementation, cryptoInterface: cryptoImplementation, tokenBindingKeyManager, clientCredentials, libraryInfo, telemetry, serverTelemetryManager, persistencePlugin, serializableCache }) {
+  function buildClientConfiguration({ authOptions: userAuthOptions, systemOptions: userSystemOptions, loggerOptions: userLoggerOption, storageInterface: storageImplementation, networkInterface: networkImplementation, cryptoInterface: cryptoImplementation, tokenBindingKeyManager, dpopNonceProvider, clientCredentials, libraryInfo, telemetry, serverTelemetryManager, persistencePlugin, serializableCache }) {
     const loggerOptions = {
       ...DEFAULT_LOGGER_IMPLEMENTATION,
       ...userLoggerOption
@@ -4702,6 +4702,7 @@
       networkInterface: networkImplementation || DEFAULT_NETWORK_IMPLEMENTATION,
       cryptoInterface: cryptoImplementation || DEFAULT_CRYPTO_IMPLEMENTATION,
       tokenBindingKeyManager: resolvedTokenBindingKeyManager,
+      dpopNonceProvider,
       clientCredentials: clientCredentials || DEFAULT_CLIENT_CREDENTIALS,
       libraryInfo: { ...DEFAULT_LIBRARY_INFO, ...libraryInfo },
       telemetry: { ...DEFAULT_TELEMETRY_OPTIONS, ...telemetry },
@@ -4924,6 +4925,29 @@
     }
   };
 
+  // node_modules/@azure/msal-common/dist-browser/crypto/DpopNonceUtils.mjs
+  function validateDpopNonce(nonce, correlationId = "") {
+    if (typeof nonce !== "string" || nonce.length === 0) {
+      throw createClientConfigurationError(invalidDpopNonce, correlationId);
+    }
+    return nonce;
+  }
+  function canonicalizeDpopResourceServer(resourceRequestUri, correlationId = "") {
+    if (typeof resourceRequestUri !== "string" || !/^https:\/\//i.test(resourceRequestUri)) {
+      throw createClientConfigurationError(invalidDpopHtu, correlationId);
+    }
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(resourceRequestUri);
+    } catch {
+      throw createClientConfigurationError(invalidDpopHtu, correlationId);
+    }
+    if (parsedUrl.protocol !== "https:" || parsedUrl.origin === "null" || !parsedUrl.hostname || parsedUrl.username || parsedUrl.password) {
+      throw createClientConfigurationError(invalidDpopHtu, correlationId);
+    }
+    return parsedUrl.origin;
+  }
+
   // node_modules/@azure/msal-common/dist-browser/crypto/DpopProofGenerator.mjs
   var DPOP_HTM_REGEX = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
   var DPOP_TOKEN_BINDING_KEY_TYPE = "dpop";
@@ -4954,11 +4978,6 @@
     parsedUrl.hash = "";
     return parsedUrl.href;
   }
-  function validateDpopNonce(nonce, correlationId) {
-    if (nonce !== void 0 && nonce.trim().length === 0) {
-      throw createClientConfigurationError(invalidDpopNonce, correlationId);
-    }
-  }
   function normalizeDpopResourceRequestContext(context, correlationId = "") {
     return {
       htm: normalizeHtm(context.htm, correlationId),
@@ -4988,7 +5007,6 @@
      * - jti is a fresh CSPRNG-backed unique identifier for every proof.
      */
     buildTokenProofClaims(params, correlationId = "") {
-      validateDpopNonce(params.nonce, correlationId);
       const claims = {
         jti: this.cryptoUtils.createNewGuid(),
         htm: "POST",
@@ -4996,7 +5014,7 @@
         iat: nowSeconds()
       };
       if (params.nonce !== void 0) {
-        claims.nonce = params.nonce;
+        claims.nonce = validateDpopNonce(params.nonce, correlationId);
       }
       return claims;
     }
@@ -5014,7 +5032,6 @@
      * - jti is a fresh CSPRNG-backed unique identifier for every proof.
      */
     buildResourceProofClaims(params, correlationId = "") {
-      validateDpopNonce(params.nonce, correlationId);
       const resourceContext = normalizeDpopResourceRequestContext(params, correlationId);
       const claims = {
         jti: this.cryptoUtils.createNewGuid(),
@@ -5024,7 +5041,7 @@
         iat: nowSeconds()
       };
       if (params.nonce !== void 0) {
-        claims.nonce = params.nonce;
+        claims.nonce = validateDpopNonce(params.nonce, correlationId);
       }
       return claims;
     }
@@ -5173,8 +5190,15 @@
   }
 
   // node_modules/@azure/msal-common/dist-browser/response/ResponseHandler.mjs
+  var dpopKeyIdByAuthenticationResult = /* @__PURE__ */ new WeakMap();
+  function getDpopNonceForRequest(dpopNonceProvider, request) {
+    if (!request.resourceRequestUri || !dpopNonceProvider) {
+      return void 0;
+    }
+    return dpopNonceProvider.getDpopNonce(request.resourceRequestUri, request.correlationId);
+  }
   var ResponseHandler = class _ResponseHandler {
-    constructor(clientId, cacheStorage, cryptoObj, logger, performanceClient, serializableCache, persistencePlugin, tokenBindingKeyManager = DEFAULT_TOKEN_BINDING_KEY_MANAGER) {
+    constructor(clientId, cacheStorage, cryptoObj, logger, performanceClient, serializableCache, persistencePlugin, tokenBindingKeyManager = DEFAULT_TOKEN_BINDING_KEY_MANAGER, dpopNonceProvider) {
       this.clientId = clientId;
       this.cacheStorage = cacheStorage;
       this.cryptoObj = cryptoObj;
@@ -5183,6 +5207,7 @@
       this.performanceClient = performanceClient;
       this.serializableCache = serializableCache;
       this.persistencePlugin = persistencePlugin;
+      this.dpopNonceProvider = dpopNonceProvider;
     }
     /**
      * Function which validates server authorization token response.
@@ -5272,7 +5297,8 @@
               idTokenClaims,
               requestState: requestStateObj,
               requestId: serverRequestId,
-              tokenBindingKeyManager: this.tokenBindingKeyManager
+              tokenBindingKeyManager: this.tokenBindingKeyManager,
+              dpopNonceProvider: this.dpopNonceProvider
             });
           }
         }
@@ -5288,7 +5314,8 @@
         requestState: requestStateObj,
         serverTokenResponse,
         requestId: serverRequestId,
-        tokenBindingKeyManager: this.tokenBindingKeyManager
+        tokenBindingKeyManager: this.tokenBindingKeyManager,
+        dpopNonceProvider: this.dpopNonceProvider
       });
     }
     /**
@@ -5377,8 +5404,8 @@
      * @param stateString
      */
     static async generateAuthenticationResult(cryptoObj, authority, cacheRecord, fromTokenCache, request, performanceClient, options = {}) {
-      var _a, _b, _c, _d, _e, _f, _g, _h;
-      const { idTokenClaims, requestState, serverTokenResponse, requestId, tokenBindingKeyManager = DEFAULT_TOKEN_BINDING_KEY_MANAGER } = options;
+      var _a, _b, _c, _d, _e, _f;
+      const { idTokenClaims, requestState, serverTokenResponse, requestId, tokenBindingKeyManager = DEFAULT_TOKEN_BINDING_KEY_MANAGER, dpopNonceProvider } = options;
       let accessToken = "";
       let responseScopes = [];
       let expiresOn = null;
@@ -5386,8 +5413,10 @@
       let refreshOn;
       let familyId = "";
       let dpopProof;
+      const cachedAccessTokenType = ((_a = cacheRecord.accessToken) == null ? void 0 : _a.tokenType) || "";
+      const isDpopAccessToken = cachedAccessTokenType.toLowerCase() === AuthenticationScheme.DPOP.toLowerCase();
+      const resultTokenType = isDpopAccessToken ? AuthenticationScheme.DPOP : cachedAccessTokenType;
       if (cacheRecord.accessToken) {
-        const accessTokenType = (_a = cacheRecord.accessToken.tokenType) == null ? void 0 : _a.toLowerCase();
         if (cacheRecord.accessToken.tokenType === AuthenticationScheme.POP && !request.popKid) {
           const popTokenGenerator = new PopTokenGenerator(cryptoObj, tokenBindingKeyManager, performanceClient);
           const { secret, keyId } = cacheRecord.accessToken;
@@ -5398,14 +5427,17 @@
         } else {
           accessToken = cacheRecord.accessToken.secret;
         }
-        if (accessTokenType === AuthenticationScheme.DPOP.toLowerCase()) {
+        if (isDpopAccessToken) {
           if (!cacheRecord.accessToken.keyId) {
             throw createClientAuthError(keyIdMissing, request.correlationId);
           }
           const dpopProofGenerator = new DpopProofGenerator(cryptoObj, tokenBindingKeyManager);
+          const dpopNonce = getDpopNonceForRequest(dpopNonceProvider, request);
+          performanceClient == null ? void 0 : performanceClient.addFields({ dpopNonceAppliedToProof: Boolean(dpopNonce) }, request.correlationId);
           dpopProof = await dpopProofGenerator.generateResourceProof({
             htu: request.resourceRequestUri,
             htm: request.resourceRequestMethod,
+            nonce: dpopNonce,
             accessToken: cacheRecord.accessToken.secret
           }, cacheRecord.accessToken.keyId, request.correlationId);
         }
@@ -5442,7 +5474,7 @@
         idTokenClaims,
         (_b = cacheRecord.idToken) == null ? void 0 : _b.secret
       ) : null;
-      return {
+      const authenticationResult = {
         authority: authority.canonicalAuthority,
         uniqueId: uid,
         tenantId: tid,
@@ -5459,13 +5491,50 @@
         correlationId: request.correlationId,
         requestId: requestId || "",
         familyId,
-        tokenType: ((_e = (_d = cacheRecord.accessToken) == null ? void 0 : _d.tokenType) == null ? void 0 : _e.toLowerCase()) === AuthenticationScheme.DPOP.toLowerCase() ? AuthenticationScheme.DPOP : ((_f = cacheRecord.accessToken) == null ? void 0 : _f.tokenType) || "",
+        tokenType: resultTokenType,
         state: requestState ? requestState.userRequestState : "",
-        cloudGraphHostName: ((_g = cacheRecord.account) == null ? void 0 : _g.cloudGraphHostName) || "",
-        msGraphHost: ((_h = cacheRecord.account) == null ? void 0 : _h.msGraphHost) || "",
+        cloudGraphHostName: ((_d = cacheRecord.account) == null ? void 0 : _d.cloudGraphHostName) || "",
+        msGraphHost: ((_e = cacheRecord.account) == null ? void 0 : _e.msGraphHost) || "",
         code: serverTokenResponse == null ? void 0 : serverTokenResponse.spa_code,
         fromPlatformBroker: false
       };
+      if (isDpopAccessToken && ((_f = cacheRecord.accessToken) == null ? void 0 : _f.keyId)) {
+        _ResponseHandler.setDpopKeyId(authenticationResult, cacheRecord.accessToken.keyId);
+      }
+      return authenticationResult;
+    }
+    /**
+     * Retains an MSAL-owned DPoP key for fresh proofs on deduplicated calls.
+     * @internal
+     */
+    static setDpopKeyId(authenticationResult, keyId) {
+      dpopKeyIdByAuthenticationResult.set(authenticationResult, keyId);
+    }
+    /**
+     * Returns whether MSAL can generate another proof for this result.
+     * @internal
+     */
+    static hasDpopKeyId(authenticationResult) {
+      return dpopKeyIdByAuthenticationResult.has(authenticationResult);
+    }
+    /**
+     * Generates a fresh resource proof for a previously constructed DPoP result.
+     * @internal
+     */
+    static async generateDpopResourceProof(cryptoObj, authenticationResult, request, performanceClient, options = {}) {
+      var _a;
+      const keyId = dpopKeyIdByAuthenticationResult.get(authenticationResult);
+      if (!keyId) {
+        throw createClientAuthError(keyIdMissing, request.correlationId);
+      }
+      const dpopNonce = getDpopNonceForRequest(options.dpopNonceProvider, request);
+      performanceClient.addFields({ dpopNonceAppliedToProof: Boolean(dpopNonce) }, request.correlationId);
+      return new DpopProofGenerator(cryptoObj, (_a = options.tokenBindingKeyManager) != null ? _a : DEFAULT_TOKEN_BINDING_KEY_MANAGER).generateResourceProof({
+        htu: request.resourceRequestUri,
+        htm: request.resourceRequestMethod,
+        nonce: dpopNonce,
+        accessToken: authenticationResult.accessToken
+      }, keyId, request.correlationId);
     }
   };
   function buildAccountToCache(cacheStorage, authority, homeAccountId, base64Decode2, correlationId, idTokenClaims, clientInfo, environment, claimsTenantId, authCodePayload, nativeAccountId, logger, performanceClient) {
@@ -5756,7 +5825,7 @@
       const reqTimestamp = nowSeconds();
       const response = await invokeAsync(this.executeTokenRequest.bind(this), AuthClientExecuteTokenRequest, this.logger, this.performanceClient, request.correlationId)(this.authority, request, this.serverTelemetryManager);
       const requestId = (_a = response.headers) == null ? void 0 : _a[HeaderNames.X_MS_REQUEST_ID];
-      const responseHandler = new ResponseHandler(this.config.authOptions.clientId, this.cacheManager, this.cryptoUtils, this.logger, this.performanceClient, this.config.serializableCache, this.config.persistencePlugin, this.config.tokenBindingKeyManager);
+      const responseHandler = new ResponseHandler(this.config.authOptions.clientId, this.cacheManager, this.cryptoUtils, this.logger, this.performanceClient, this.config.serializableCache, this.config.persistencePlugin, this.config.tokenBindingKeyManager, this.config.dpopNonceProvider);
       responseHandler.validateTokenResponse(response.body, request.correlationId);
       return invokeAsync(responseHandler.handleServerTokenResponse.bind(responseHandler), HandleServerTokenResponse, this.logger, this.performanceClient, request.correlationId)(response.body, this.authority, reqTimestamp, request, apiId, authCodePayload, void 0, void 0, void 0, requestId);
     }
@@ -6124,7 +6193,7 @@
       const reqTimestamp = nowSeconds();
       const response = await invokeAsync(this.executeTokenRequest.bind(this), RefreshTokenClientExecuteTokenRequest, this.logger, this.performanceClient, request.correlationId)(request, this.authority);
       const requestId = (_a = response.headers) == null ? void 0 : _a[HeaderNames.X_MS_REQUEST_ID];
-      const responseHandler = new ResponseHandler(this.config.authOptions.clientId, this.cacheManager, this.cryptoUtils, this.logger, this.performanceClient, this.config.serializableCache, this.config.persistencePlugin, this.config.tokenBindingKeyManager);
+      const responseHandler = new ResponseHandler(this.config.authOptions.clientId, this.cacheManager, this.cryptoUtils, this.logger, this.performanceClient, this.config.serializableCache, this.config.persistencePlugin, this.config.tokenBindingKeyManager, this.config.dpopNonceProvider);
       responseHandler.validateTokenResponse(response.body, request.correlationId);
       return invokeAsync(responseHandler.handleServerTokenResponse.bind(responseHandler), HandleServerTokenResponse, this.logger, this.performanceClient, request.correlationId)(response.body, this.authority, reqTimestamp, request, apiId, void 0, void 0, true, request.forceCache, requestId);
     }
@@ -6655,7 +6724,8 @@
       }
       return ResponseHandler.generateAuthenticationResult(this.cryptoUtils, this.authority, cacheRecord, true, request, this.performanceClient, {
         idTokenClaims,
-        tokenBindingKeyManager: this.config.tokenBindingKeyManager
+        tokenBindingKeyManager: this.config.tokenBindingKeyManager,
+        dpopNonceProvider: this.config.dpopNonceProvider
       });
     }
   };
@@ -6694,6 +6764,7 @@
   var AcquireTokenFromCache = "acquireTokenFromCache";
   var AcquireTokenByRefreshToken = "acquireTokenByRefreshToken";
   var AcquireTokenSilentAsync = "acquireTokenSilentAsync";
+  var StandardControllerLoadDpopNonce = "standardControllerLoadDpopNonce";
   var CryptoOptsGetPublicKeyThumbprint = "cryptoOptsGetPublicKeyThumbprint";
   var CryptoOptsSignJwt = "cryptoOptsSignJwt";
   var SilentCacheClientAcquireToken = "silentCacheClientAcquireToken";
@@ -7352,14 +7423,16 @@
       const iv = base64DecToArr(earJweParts[2]);
       const ciphertext = base64DecToArr(earJweParts[3]);
       const tag = base64DecToArr(earJweParts[4]);
-      const tagLengthBits = tag.byteLength * 8;
+      if (tag.byteLength !== 16) {
+        throw new Error("Invalid AES-GCM authentication tag length");
+      }
       const encryptedData = new Uint8Array(ciphertext.length + tag.length);
       encryptedData.set(ciphertext);
       encryptedData.set(tag, ciphertext.length);
       const decryptedData = await window.crypto.subtle.decrypt({
         name: AES_GCM,
         iv,
-        tagLength: tagLengthBits,
+        tagLength: 128,
         additionalData: header
       }, key, encryptedData);
       return new TextDecoder().decode(decryptedData);
@@ -8843,7 +8916,7 @@
 
   // node_modules/@azure/msal-browser/dist/packageMetadata.mjs
   var name2 = "@azure/msal-browser";
-  var version2 = "5.30.0";
+  var version2 = "5.31.0";
 
   // node_modules/@azure/msal-browser/dist/utils/Helpers.mjs
   function removeElementFromArray(array, element) {
@@ -8854,6 +8927,7 @@
   }
 
   // node_modules/@azure/msal-browser/dist/cache/BrowserCacheManager.mjs
+  var MAX_RESOURCE_SERVER_NONCES = 50;
   var MigrationRemovalReason = {
     Invalid: "invalid",
     TtlExpired: "ttlExpired",
@@ -8863,6 +8937,7 @@
   var BrowserCacheManager = class extends CacheManager {
     constructor(clientId, cacheConfig, cryptoImpl, logger, performanceClient, eventHandler, staticAuthorityOptions, tokenBindingKeyManager = DEFAULT_TOKEN_BINDING_KEY_MANAGER) {
       super(clientId, cryptoImpl, logger, performanceClient, staticAuthorityOptions, tokenBindingKeyManager);
+      this.dpopNonces = /* @__PURE__ */ new Map();
       this.cacheConfig = cacheConfig;
       this.logger = logger;
       this.internalStorage = new MemoryStorage();
@@ -9786,6 +9861,39 @@
       return [sku, version3];
     }
     /**
+     * Stores a validated resource-server DPoP nonce in PCA-local memory.
+     * @internal
+     */
+    setDpopNonce(resourceRequestUri, dpopNonce, correlationId = "") {
+      const resourceServer = canonicalizeDpopResourceServer(resourceRequestUri, correlationId);
+      const validatedNonce = validateDpopNonce(dpopNonce, correlationId);
+      this.dpopNonces.delete(resourceServer);
+      this.dpopNonces.set(resourceServer, validatedNonce);
+      if (this.dpopNonces.size > MAX_RESOURCE_SERVER_NONCES) {
+        const oldestResourceServer = this.dpopNonces.keys().next().value;
+        if (oldestResourceServer) {
+          this.dpopNonces.delete(oldestResourceServer);
+        }
+        this.performanceClient.incrementFields({ "ext.dpopNonceCacheEvictionCount": 1 }, correlationId);
+      }
+    }
+    /**
+     * Reads the current resource-server DPoP nonce from PCA-local memory.
+     * This optional structural capability is consumed by msal-common without
+     * adding methods to the CacheManager abstraction.
+     * @internal
+     */
+    getDpopNonce(resourceRequestUri, correlationId = "") {
+      return this.dpopNonces.get(canonicalizeDpopResourceServer(resourceRequestUri, correlationId));
+    }
+    /**
+     * Clears all PCA-local DPoP nonce state.
+     * @internal
+     */
+    clearDpopNonces() {
+      this.dpopNonces.clear();
+    }
+    /**
      *
      * @param key
      * @param entity
@@ -9922,6 +10030,7 @@
         }
       });
       this.internalStorage.clear();
+      this.dpopNonces.clear();
     }
     /**
      * Prepend msal.<client-id> to each key
@@ -10355,7 +10464,7 @@
 
   // node_modules/@azure/msal-browser/dist/interaction_client/BaseInteractionClient.mjs
   var BaseInteractionClient = class {
-    constructor(config, storageImpl, browserCrypto, logger, eventHandler, navigationClient, performanceClient, correlationId, platformAuthProvider, tokenBindingKeyManager) {
+    constructor(config, storageImpl, browserCrypto, logger, eventHandler, navigationClient, performanceClient, correlationId, platformAuthProvider, tokenBindingKeyManager, dpopNonceProvider) {
       this.config = config;
       this.browserStorage = storageImpl;
       this.browserCrypto = browserCrypto;
@@ -10367,6 +10476,7 @@
       this.logger = logger.clone(name2, version2);
       this.performanceClient = performanceClient;
       this.tokenBindingKeyManager = tokenBindingKeyManager || new TokenBindingKeyManager(this.logger, this.performanceClient);
+      this.dpopNonceProvider = dpopNonceProvider != null ? dpopNonceProvider : storageImpl;
     }
   };
   function getRedirectUri(requestRedirectUri, clientConfigRedirectUri, logger, correlationId) {
@@ -10410,6 +10520,7 @@
     return discoveredAuthority;
   }
   async function clearCacheOnLogout(browserStorage, browserCrypto, logger, correlationId, account) {
+    browserStorage.clearDpopNonces();
     if (account) {
       try {
         browserStorage.removeAccount(account, correlationId);
@@ -10520,6 +10631,7 @@
       }
       logger.verbose(`1ecmns ${validatedRequest.authenticationScheme}`, correlationId);
     }
+    performanceClient.addFields({ authenticationScheme: validatedRequest.authenticationScheme }, correlationId);
     return validatedRequest;
   }
   async function initializeSilentRequest(request, account, config, performanceClient, logger) {
@@ -10710,6 +10822,7 @@
         },
         cryptoInterface: this.browserCrypto,
         tokenBindingKeyManager: this.tokenBindingKeyManager,
+        dpopNonceProvider: this.dpopNonceProvider,
         networkInterface: this.networkClient,
         storageInterface: this.browserStorage,
         serverTelemetryManager,
@@ -11169,7 +11282,7 @@
       this.accountId = accountId;
       this.platformAuthProvider = provider;
       this.nativeStorageManager = nativeStorageImpl;
-      this.silentCacheClient = new SilentCacheClient(config, this.nativeStorageManager, browserCrypto, logger, eventHandler, navigationClient, performanceClient, correlationId, provider, this.tokenBindingKeyManager);
+      this.silentCacheClient = new SilentCacheClient(config, this.nativeStorageManager, browserCrypto, logger, eventHandler, navigationClient, performanceClient, correlationId, provider, this.tokenBindingKeyManager, browserStorage);
       const extensionName = this.platformAuthProvider.getExtensionName();
       this.skus = ServerTelemetryManager.makeExtraSkuString({
         libraryName: BrowserConstants.MSAL_SKU,
@@ -11516,6 +11629,9 @@
       const result = await invokeAsync(this.generateAuthenticationResult.bind(this), NativeGenerateAuthResult, this.logger, this.performanceClient, this.correlationId)(response, request, idTokenClaims, baseAccount, authority.canonicalAuthority, reqTimestamp);
       const isL3DpopResponse = dpopBrokerOutcome === "L3";
       const shouldRemoveGeneratedDpopKey = isL3DpopResponse || this.isDpopBrokerRequest(request) && (storeInCache == null ? void 0 : storeInCache.accessToken) === false;
+      if (dpopBrokerOutcome === "L1" && !shouldRemoveGeneratedDpopKey && request.keyId) {
+        ResponseHandler.setDpopKeyId(result, request.keyId);
+      }
       if (shouldRemoveGeneratedDpopKey) {
         await this.resetGeneratedDpopRequestKey(request);
       }
@@ -11752,7 +11868,8 @@
       this.logger.trace("1xdm2a", this.correlationId);
       const canonicalAuthority = await this.getCanonicalAuthority(request);
       const configClaims = request.skipBrokerClaims && !!request.embeddedClientId ? void 0 : this.config.auth.clientCapabilities;
-      const { scopes, claims, dpopNonce } = request;
+      const { scopes, claims } = request;
+      const dpopNonce = request.authenticationScheme === Constants_exports.AuthenticationScheme.DPOP && request.resourceRequestUri ? this.browserStorage.getDpopNonce(request.resourceRequestUri, this.correlationId) : void 0;
       const scopeSet = new ScopeSet([...scopes || [], ...Constants_exports.OIDC_DEFAULT_SCOPES], this.correlationId);
       const mergedClaims = RequestParameterBuilder_exports.buildMergedClaims(claims, (configClaims == null ? void 0 : configClaims.length) ? configClaims : void 0);
       const hasAttributeTokens = !!((_a = request.attributeTokens) == null ? void 0 : _a.length);
@@ -12029,11 +12146,12 @@
         return brokerProof;
       }
       const dpopProofGenerator = new DpopProofGenerator(this.browserCrypto, this.tokenBindingKeyManager);
+      const currentNonce = request.resourceRequestUri ? this.browserStorage.getDpopNonce(request.resourceRequestUri, this.correlationId) : void 0;
       return dpopProofGenerator.generateResourceProof({
         htu: request.resourceRequestUri,
         htm: request.resourceRequestMethod,
         accessToken: response.access_token,
-        nonce: (_b = request.extraParametersNoCache) == null ? void 0 : _b.pop_nonce
+        nonce: currentNonce != null ? currentNonce : (_b = request.extraParametersNoCache) == null ? void 0 : _b.pop_nonce
       }, request.keyId, this.correlationId);
     }
     /**
@@ -12414,6 +12532,7 @@
     ThrottlingUtils.removeThrottle(browserStorage, config.auth.clientId, request);
     instrumentClientData(response, request.correlationId, performanceClient);
     if (response.accountId) {
+      Authorize_exports.validateAuthorizationResponse(response, request.state, request.correlationId);
       return invokeAsync(handleResponsePlatformBroker, HandleResponsePlatformBroker, logger, performanceClient, request.correlationId)(request, response.accountId, apiId, config, browserStorage, nativeStorage, eventHandler, logger, performanceClient, platformAuthProvider, tokenBindingKeyManager);
     }
     const authCodeRequest = {
@@ -13101,7 +13220,6 @@
   };
 
   // node_modules/@azure/msal-browser/dist/broker/nativeBroker/PlatformAuthDOMHandler.mjs
-  var PLATFORM_AUTH_DOM_DPOP_NOT_SUPPORTED = "platform_auth_dom_dpop_not_supported";
   var PlatformAuthDOMHandler = class _PlatformAuthDOMHandler {
     constructor(logger, performanceClient, correlationId) {
       this.logger = logger;
@@ -13173,7 +13291,6 @@
      * @returns
      */
     async sendMessage(request) {
-      var _a;
       const correlationId = this.getCorrelationId(request.correlationId);
       const sendMessageMeasurement = this.performanceClient.startMeasurement(PlatformAuthDOMGetToken, correlationId);
       sendMessageMeasurement.add({
@@ -13181,10 +13298,8 @@
       });
       this.logger.trace(`02bcil ${this.platformAuthType}`, correlationId);
       try {
-        if (((_a = request.tokenType) == null ? void 0 : _a.trim().toLowerCase()) === PlatformAuthTokenType.DPOP_WITH_PROOF) {
-          throw createBrowserAuthError(PLATFORM_AUTH_DOM_DPOP_NOT_SUPPORTED, correlationId);
-        }
         const platformDOMRequest = invoke(this.initializePlatformDOMRequest.bind(this), PlatformAuthDOMInitializeRequest, this.logger, this.performanceClient, correlationId)(request);
+        request.bindingPreferenceSent = platformDOMRequest.preferBinding !== void 0;
         const response = (
           // @ts-ignore
           await window.navigator.platformAuthentication.executeGetToken(platformDOMRequest)
@@ -13205,6 +13320,7 @@
       }
     }
     initializePlatformDOMRequest(request) {
+      var _a, _b;
       const { accountId, clientId, authority, scope, redirectUri, correlationId, state, preferBinding, enclave, reqCnf, extraParametersNoCache, extraParameters, ...remainingProperties } = request;
       const requestCorrelationId = this.getCorrelationId(correlationId);
       this.logger.trace(`15d6yv ${this.platformAuthType}`, requestCorrelationId);
@@ -13229,8 +13345,12 @@
         preferBinding,
         enclave,
         requestConfirmation: reqCnf,
-        extraParametersNoCache
+        extraParametersNoCache: extraParametersNoCache && {
+          ...extraParametersNoCache
+        }
       };
+      (_a = platformDOMRequest.extraParameters) == null ? true : delete _a.bindingPreferenceSent;
+      (_b = platformDOMRequest.extraParametersNoCache) == null ? true : delete _b.bindingPreferenceSent;
       return platformDOMRequest;
     }
     validatePlatformBrokerResponse(response, correlationId) {
@@ -13245,7 +13365,7 @@
       ];
       const isValid = response && requiredKeys.every((key) => Object.prototype.hasOwnProperty.call(response, key));
       if (response && Object.prototype.hasOwnProperty.call(response, "isSuccess")) {
-        if (isValid) {
+        if (isValid && response.isSuccess === true) {
           this.logger.trace(`0h4vei ${this.platformAuthType}`, correlationId);
           try {
             const validatedResponse = this.convertToPlatformBrokerResponse(response, correlationId);
@@ -13295,7 +13415,6 @@
       var _a;
       this.logger.trace(`14913t ${this.platformAuthType}`, correlationId);
       const responseProperties = response.properties || {};
-      const bindingAttested = this.parseDOMBoolean(responseProperties.binding_attested, "binding_attested", correlationId);
       const nativeResponse = {
         access_token: response.accessToken,
         id_token: response.idToken,
@@ -13306,21 +13425,9 @@
         state: response.state || "",
         properties: responseProperties,
         extendedLifetimeToken: (_a = response.extendedLifetimeToken) != null ? _a : false,
-        shr: response.proofOfPossessionPayload,
-        token_type: responseProperties.token_type,
-        DPoP: responseProperties.dpop_proof,
-        binding_attested: bindingAttested
+        shr: response.proofOfPossessionPayload
       };
       return nativeResponse;
-    }
-    parseDOMBoolean(value, propertyName, correlationId) {
-      if (value === void 0) {
-        return void 0;
-      }
-      if (value === "true" || value === "false") {
-        return value === "true";
-      }
-      throw createAuthError(AuthErrorCodes_exports.unexpectedError, correlationId, `Platform broker returned invalid ${propertyName} value.`);
     }
     getDOMExtraParams(extraParameters, correlationId) {
       try {
@@ -13389,7 +13496,7 @@
   }
   function isPlatformAuthAllowed(config, logger, correlationId, platformAuthProvider, authenticationScheme, performanceClient) {
     logger.trace("0uko3r", correlationId);
-    const schemeSupported = !authenticationScheme || authenticationScheme === Constants_exports.AuthenticationScheme.BEARER || authenticationScheme === Constants_exports.AuthenticationScheme.POP || authenticationScheme === Constants_exports.AuthenticationScheme.DPOP && !(platformAuthProvider instanceof PlatformAuthDOMHandler);
+    const schemeSupported = !authenticationScheme || authenticationScheme === Constants_exports.AuthenticationScheme.BEARER || authenticationScheme === Constants_exports.AuthenticationScheme.POP || authenticationScheme === Constants_exports.AuthenticationScheme.DPOP;
     const fields = {
       allowPlatformBroker: config.system.allowPlatformBroker,
       ...config.system.allowPlatformBroker && {
@@ -14681,7 +14788,7 @@
       account
     });
     return {
-      key: `platform:${getPlatformSilentRequestKey(platformRequest, config)}`,
+      key: platformRequest.authenticationScheme === Constants_exports.AuthenticationScheme.DPOP ? void 0 : `platform:${getPlatformSilentRequestKey(platformRequest, config)}`,
       request: platformRequest,
       account: platformRequest.account
     };
@@ -14708,7 +14815,6 @@
       loginHint: request.loginHint,
       popKid: request.popKid,
       shrNonce: request.shrNonce,
-      dpopNonce: request.dpopNonce,
       skipBrokerClaims: request.embeddedClientId ? !!request.skipBrokerClaims : void 0,
       extraParameters: canonicalizeStringDict(request.extraParameters),
       extraQueryParameters: canonicalizeStringDict(request.extraQueryParameters),
@@ -15791,6 +15897,16 @@
       return this.logger;
     }
     /**
+     * Stores a resource-server DPoP nonce for the matching HTTPS origin.
+     */
+    async loadDpopNonce(resourceRequestUri, dpopNonce) {
+      blockNonBrowserEnvironment();
+      const correlationId = createNewGuid();
+      return invokeAsync(async () => {
+        this.browserStorage.setDpopNonce(resourceRequestUri, dpopNonce, correlationId);
+      }, StandardControllerLoadDpopNonce, this.logger, this.performanceClient, correlationId)();
+    }
+    /**
      * Replaces the default logger set in configurations with new Logger with new configurations
      * @param logger Logger instance
      */
@@ -15938,26 +16054,48 @@
         correlationId,
         config: this.config
       }, this.platformAuthProvider, this.logger, this.performanceClient);
-      const shouldDeduplicate = preparedRequest.request.authenticationScheme !== Constants_exports.AuthenticationScheme.DPOP;
-      const inProgressRequest = shouldDeduplicate ? this.activeSilentTokenRequests.get(preparedRequest.key) : void 0;
+      const requestKey = preparedRequest.key;
+      const shouldDeduplicate = requestKey !== void 0;
+      const inProgressRequest = shouldDeduplicate ? this.activeSilentTokenRequests.get(requestKey) : void 0;
       if (typeof inProgressRequest === "undefined") {
-        this.logger.verbose(shouldDeduplicate ? "0fcjbk" : "acquireTokenSilent called for DPoP request, starting an independent operation", correlationId);
+        this.logger.verbose(shouldDeduplicate ? "0fcjbk" : "acquireTokenSilent called for platform DPoP request, starting an independent operation", correlationId);
         this.performanceClient.addFields({ deduped: false }, correlationId);
         const activeRequest = invokeAsync(this.acquireTokenSilentAsync.bind(this), AcquireTokenSilentAsync, this.logger, this.performanceClient, correlationId)({
           ...preparedRequest.request,
           correlationId
         }, preparedRequest.account);
-        if (!shouldDeduplicate) {
+        if (requestKey === void 0) {
           return activeRequest;
         }
-        this.activeSilentTokenRequests.set(preparedRequest.key, activeRequest);
+        this.activeSilentTokenRequests.set(requestKey, activeRequest);
         return activeRequest.finally(() => {
-          this.activeSilentTokenRequests.delete(preparedRequest.key);
+          this.activeSilentTokenRequests.delete(requestKey);
         });
       } else {
         this.logger.verbose("1yq7nb", correlationId);
         this.performanceClient.addFields({ deduped: true }, correlationId);
-        return inProgressRequest;
+        const joiningRequest = {
+          ...preparedRequest.request,
+          correlationId
+        };
+        const result = await inProgressRequest;
+        if (joiningRequest.authenticationScheme !== Constants_exports.AuthenticationScheme.DPOP) {
+          return result;
+        }
+        if (result.fromPlatformBroker && !ResponseHandler.hasDpopKeyId(result)) {
+          return invokeAsync(this.acquireTokenSilentAsync.bind(this), AcquireTokenSilentAsync, this.logger, this.performanceClient, correlationId)(joiningRequest, result.account || preparedRequest.account);
+        }
+        const dpopProof = await ResponseHandler.generateDpopResourceProof(this.browserCrypto, result, {
+          ...joiningRequest,
+          authority: joiningRequest.authority || this.config.auth.authority
+        }, this.performanceClient, {
+          tokenBindingKeyManager: this.tokenBindingKeyManager,
+          dpopNonceProvider: this.browserStorage
+        });
+        return {
+          ...result,
+          dpopProof
+        };
       }
     }
     /**
@@ -16558,8 +16696,20 @@
      */
     async initialize(request, isBroker) {
       const initCorrelationId = (request == null ? void 0 : request.correlationId) || createNewGuid();
-      await this.browserStorage.initialize(initCorrelationId);
-      return Promise.resolve();
+      const initMeasurement = this.performanceClient.startMeasurement(InitializeClientApplication, initCorrelationId);
+      initMeasurement.add({
+        nestedAppAuthRequest: true,
+        bridgeType: "NAA"
+      });
+      try {
+        await invokeAsync(this.browserStorage.initialize.bind(this.browserStorage), InitializeCache, this.logger, this.performanceClient, initCorrelationId)(initCorrelationId);
+      } catch (error) {
+        initMeasurement.discard();
+        throw error;
+      }
+      initMeasurement.end({
+        success: true
+      });
     }
     /**
      * Validate the incoming request and add correlationId if not present
@@ -16924,6 +17074,13 @@
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     async clearCache(logoutRequest) {
       throw NestedAppAuthError.createUnsupportedError(logoutRequest == null ? void 0 : logoutRequest.correlationId);
+    }
+    /**
+     * Rejects DPoP nonce loading until nested app authentication supports
+     * forwarding the complete resource proof context.
+     */
+    loadDpopNonce() {
+      return Promise.reject(NestedAppAuthError.createUnsupportedError());
     }
     async hydrateCache(result, request) {
       this.logger.verbose("16jycr", result.correlationId);
@@ -17477,6 +17634,12 @@
       return this.controller.getActiveAccount();
     }
     /**
+     * Stores an opaque resource-server DPoP nonce for the matching HTTPS origin.
+     */
+    loadDpopNonce(resourceRequestUri, dpopNonce) {
+      return this.controller.loadDpopNonce(resourceRequestUri, dpopNonce);
+    }
+    /**
      * Called by wrapper libraries (Angular & React) to set SKU and Version passed down to telemetry, logger, etc.
      * @param sku
      * @param version
@@ -17515,7 +17678,7 @@
       return this.controller.clearCache(logoutRequest);
     }
   };
-  async function createNestablePublicClientApplication(configuration, correlationId, pcaFactory) {
+  async function createNestablePublicClientApplication(configuration, correlationId, pcaFactory, standardPcaFactory) {
     const nestedAppAuth = new NestedAppOperatingContext(configuration);
     await nestedAppAuth.initialize(correlationId);
     if (nestedAppAuth.isAvailable()) {
@@ -17524,6 +17687,11 @@
       const nestablePCA = pcaFactory ? pcaFactory(configuration, controller) : new PublicClientApplication(configuration, controller);
       await nestablePCA.initialize({ correlationId: cid });
       return nestablePCA;
+    }
+    if (standardPcaFactory) {
+      const standardPCA = standardPcaFactory(configuration);
+      await standardPCA.initialize(correlationId ? { correlationId } : void 0);
+      return standardPCA;
     }
     return createStandardPublicClientApplication(configuration);
   }
@@ -17822,6 +17990,7 @@
 @azure/msal-common/dist-browser/error/JoseHeaderErrorCodes.mjs:
 @azure/msal-common/dist-browser/crypto/JoseHeader.mjs:
 @azure/msal-common/dist-browser/crypto/PopTokenGenerator.mjs:
+@azure/msal-common/dist-browser/crypto/DpopNonceUtils.mjs:
 @azure/msal-common/dist-browser/crypto/DpopProofGenerator.mjs:
 @azure/msal-common/dist-browser/error/InteractionRequiredAuthErrorCodes.mjs:
 @azure/msal-common/dist-browser/error/InteractionRequiredAuthError.mjs:
@@ -17842,7 +18011,7 @@
 @azure/msal-common/dist-browser/network/INetworkModule.mjs:
 @azure/msal-common/dist-browser/request/BaseAuthRequest.mjs:
 @azure/msal-common/dist-browser/index-browser.mjs:
-  (*! @azure/msal-common v16.17.0 2026-11-18 *)
+  (*! @azure/msal-common v16.18.0 2026-12-02 *)
 
 @azure/msal-browser/dist/telemetry/BrowserPerformanceEvents.mjs:
 @azure/msal-browser/dist/error/BrowserAuthError.mjs:
@@ -17922,5 +18091,5 @@
 @azure/msal-browser/dist/utils/IframeMonitor.mjs:
 @azure/msal-browser/dist/app/PublicClientApplication.mjs:
 @azure/msal-browser/dist/index.mjs:
-  (*! @azure/msal-browser v5.30.0 2026-11-18 *)
+  (*! @azure/msal-browser v5.31.0 2026-12-02 *)
 */
