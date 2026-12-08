@@ -10,6 +10,10 @@ The `glob` and `minimatch` overrides patch transitive MJML dependencies. Keep th
 
 These exact override pins can block future Dependabot security updates before a PR is created. If an updater reports `security_update_not_possible`, compare its required fixed version with `package.json` overrides, update the affected pins and lockfile, and rerun the checks above. Do not treat the absence of a PR or a clean container scan as proof that GitHub's dependency alerts are clear.
 
+## Changes that require configuration updates
+
+PRs that require changes to application settings or Cloudflare configuration require manual review and a manual merge. This includes Microsoft Entra app registration settings, Coolify application settings, and Cloudflare Access or routing settings. Document the required changes and the order in which they must be applied in the PR.
+
 ## Dependabot auto-merge
 
 The implementation follows the verified-commit approach used by wav-maker and selenium-screenshots. Only open, non-draft PRs authored by `dependabot[bot]`, from this repository's configured `patch-and-minor` groups and targeting the default branch, are eligible. npm and GitHub Actions also have patch/minor security groups. Major updates, ordinary PRs, old unrestricted groups, and edits to the automerge workflow/script require manual review.
