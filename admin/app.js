@@ -27,7 +27,9 @@ const iconPaths = {
   template: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z','M14 2v6h6','M16.5 13.5 11 19l-3 1 1-3 5.5-5.5a1.4 1.4 0 0 1 2 2z'],
   send: ['M22 2 11 13','m22 2-7 20-4-9-9-4z'],
   audit: ['M9 11h6','M9 15h6','M9 7h3','M5 3h14a2 2 0 0 1 2 2v16H3V5a2 2 0 0 1 2-2z'],
-  manage: ['M4 6h16','M4 12h16','M4 18h16','M8 3v6','M16 9v6','M10 15v6']
+  manage: ['M4 6h16','M4 12h16','M4 18h16','M8 3v6','M16 9v6','M10 15v6'],
+  home: ['M3 10.5 12 3l9 7.5','M5 9v12h14V9','M10 21v-6h4v6'],
+  directory: ['M5 3h13a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5z','M12.5 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6z','M8 17a4.5 4.5 0 0 1 9 0','M3 7h4','M3 12h4','M3 17h4']
 };
 
 function navIcon(name) {
@@ -101,6 +103,9 @@ function renderNav() {
     const link=el('a',{href:`#${id}`,'aria-current':state.route===id?'page':null},navIcon(icon),label);
     nav.append(link);
   });
+  nav.append(el('div',{class:'nav-section'},'Staff pages'),
+    el('a',{href:'/'},navIcon('home'),'My signature'),
+    el('a',{href:'/directory'},navIcon('directory'),'Staff directory'));
 }
 
 function renderIdentity() {

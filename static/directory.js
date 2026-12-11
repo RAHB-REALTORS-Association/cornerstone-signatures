@@ -7,6 +7,35 @@
   const table = rows.closest('table');
   const status = byId('directoryStatus');
   let staff = [];
+  let sort = { key: 'name', direction: 1 };
+  const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+  const sortValue = (person, key) => String(key === 'name' ? person.displayName : person[key] || '');
+
+  function compare(left, right) {
+    const a = sortValue(left, sort.key);
+    const b = sortValue(right, sort.key);
+    // Blank values stay at the bottom in either direction.
+    if (!a !== !b) return a ? -1 : 1;
+    return (collator.compare(a, b) * sort.direction) || collator.compare(left.displayName, right.displayName);
+  }
+
+  function renderSortHeaders() {
+    for (const header of table.querySelectorAll('th[data-sort]')) {
+      const active = header.dataset.sort === sort.key;
+      header.setAttribute('aria-sort', active ? (sort.direction === 1 ? 'ascending' : 'descending') : 'none');
+      header.querySelector('.sort-indicator').textContent = active ? (sort.direction === 1 ? '▲' : '▼') : '';
+    }
+  }
+
+  for (const header of table.querySelectorAll('th[data-sort]')) {
+    const label = header.textContent;
+    const button = el('button', { type: 'button', class: 'sort-button' }, label, el('span', { class: 'sort-indicator', 'aria-hidden': 'true' }));
+    button.addEventListener('click', () => {
+      sort = sort.key === header.dataset.sort ? { key: sort.key, direction: -sort.direction } : { key: header.dataset.sort, direction: 1 };
+      render();
+    });
+    header.replaceChildren(button);
+  }
 
   function el(tag, attributes = {}, ...children) {
     const node = document.createElement(tag);
@@ -61,7 +90,8 @@
       if (teamFilter.value && person.department !== teamFilter.value) return false;
       const haystack = [person.displayName, person.title, person.department, person.officeLocation, person.email, person.extension, person.phone].join(' ').toLowerCase();
       return terms.every((term) => haystack.includes(term));
-    });
+    }).sort(compare);
+    renderSortHeaders();
     rows.replaceChildren(...matches.map(row));
     table.hidden = !matches.length;
     status.textContent = matches.length === staff.length
@@ -80,6 +110,7 @@
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error?.message || 'Could not load the staff directory.');
     staff = body.staff;
+    byId('adminLink').hidden = !body.canAccessAdmin;
     document.title = `Staff directory — ${body.organizationName}`;
     byId('directoryTitle').textContent = `${body.organizationName} staff directory`;
     if (body.lastSyncedAt) {

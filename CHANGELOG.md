@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+
+The staff directory added in 2.1.14 should have started a minor version, so its follow-up changes ship as 2.2.0.
+
+- Staff directory columns are sortable; click a heading to sort and click again to reverse. People are listed alphabetically by name by default, and blank values stay at the bottom.
+- The staff directory shows an **Admin** link to IT administrators and Communications editors.
+- The admin sidebar links back to **My signature** and the **Staff directory**.
+
 ## 2.1.14
 
 - Added a staff directory at `/directory`, behind the same Cloudflare Access sign-in as the signature picker. It lists visible staff with enabled Entra accounts, with search and office/team filters, and updates with every Entra sync.

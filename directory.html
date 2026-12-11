@@ -7,7 +7,7 @@
   <title>Staff directory</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/outlook-addin/assets/icon-32.png">
   <link rel="apple-touch-icon" href="/outlook-addin/assets/icon-128.png">
-  <link rel="stylesheet" href="/static/style.css?v=2.1.14">
+  <link rel="stylesheet" href="/static/style.css?v=2.2.0">
 </head>
 <body>
   <header class="header-container">
@@ -17,6 +17,7 @@
     </a>
     <div class="header-actions">
       <a class="admin-link nav-link" href="/"><span>My signature</span></a>
+      <a id="adminLink" class="admin-link nav-link" href="/admin/" hidden><span>Admin</span></a>
       <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch colour theme"><span class="theme-icon">🌙</span></button>
     </div>
   </header>
@@ -35,13 +36,13 @@
       <p id="directoryStatus" class="directory-status" role="status">Loading…</p>
       <div class="directory-table-wrap">
         <table class="directory-table" hidden>
-          <thead><tr><th scope="col">Name</th><th scope="col">Team</th><th scope="col">Office</th><th scope="col">Ext.</th><th scope="col">Phone</th></tr></thead>
+          <thead><tr><th scope="col" data-sort="name">Name</th><th scope="col" data-sort="department">Team</th><th scope="col" data-sort="officeLocation">Office</th><th scope="col" data-sort="extension">Ext.</th><th scope="col" data-sort="phone">Phone</th></tr></thead>
           <tbody id="directoryRows"></tbody>
         </table>
       </div>
     </section>
     <footer class="footer"><p>Details come from Microsoft 365. Ask IT to correct anything that is wrong. <a href="/source">Source code</a> is available under AGPL-3.0.</p></footer>
   </main>
-  <script src="/static/directory.js?v=2.1.14"></script>
+  <script src="/static/directory.js?v=2.2.0"></script>
 </body>
 </html>

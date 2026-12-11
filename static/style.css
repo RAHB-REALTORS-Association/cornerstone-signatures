@@ -186,6 +186,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .directory-avatar { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; object-fit: cover; background: var(--accent-soft); color: var(--accent-color); font-size: 13px; font-weight: 700; }
 .directory-table .extension { font-size: 16px; font-variant-numeric: tabular-nums; }
 .directory-table .muted { color: var(--text-tertiary); }
+.directory-table th[data-sort] { padding: 0; }
+.sort-button { width: 100%; display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; text-transform: inherit; cursor: pointer; }
+.sort-button:hover, th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button { color: var(--text-primary); }
+.sort-indicator { font-size: 9px; }
+.admin-link.nav-link[hidden] { display: none; }
 
 .footer { padding: 24px 0 0; color: var(--text-tertiary); font-size: 12px; text-align: center; }
 .footer p { margin: 0; }

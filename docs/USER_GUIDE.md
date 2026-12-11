@@ -60,6 +60,8 @@ Values come from Entra and the overrides in **Staff & access**:
 - **Office** follows the office location override, then Entra **Office location**.
 - **Extension** is read from the end of the business phone (Entra **Business phone**, or the phone override), for example `905-555-0100 x250` or `905-555-0100 ext. 250`. Enter extensions that way in Entra. The same phone, including the extension, appears in `{{phone}}` in signatures.
 
+People are listed alphabetically by name. Click a column heading to sort by it, and click again to reverse the order. Administrators see an **Admin** link in the header, and the admin sidebar links back to the signature page and the directory.
+
 Turning off **Visible in staff picker** also removes the person from the directory.
 
 If a signature does not appear, confirm the From address is a managed applicable record with a matching published deployment, remove any old Outlook automatic signature, restart the client, and inspect server Outlook diagnostics. Classic Outlook can remain in the Windows notification area after its window closes.
