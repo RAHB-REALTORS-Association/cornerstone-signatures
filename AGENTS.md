@@ -10,3 +10,5 @@
 - A fresh v2 database is expected. Import compatibility intentionally accepts only v2 exports and final v1 schema-13 exports.
 - This project is AGPL-3.0-only. Deployed modifications must have complete corresponding source available to network users.
 - Read `docs/AGENT_NOTES.md` for local runtime, dashboard verification, release, and Coolify deployment notes learned in previous sessions.
+- Use `RAHB-REALTORS-Association/cornerstone-signatures` on `main` for release work. After the tag workflows publish the release assets and GHCR image, update the pinned image tag in Coolify. Verify the running image and check `/api/health` through an authenticated session if prompted.
+- For cross-app maintenance, see the [shared maintenance runbook](../deployed-app-maintenance/RUNBOOK.md) when available.
