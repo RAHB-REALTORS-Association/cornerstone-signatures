@@ -21,6 +21,7 @@ It is designed for organizations that want the capabilities of a commercial sign
 - Supports optional per-user self-service opt-out and tagline selection, plus user-selected admin-approved professional designations
 - Reports aggregate Outlook client/version and primary-versus-alternate From usage analytics
 - Records administrative activity and signature-delivery counts
+- Publishes a staff-only directory of names, titles, teams, offices, extensions, and phone numbers that updates with each Entra sync
 - Exports and imports the complete SQLite database from the admin interface
 
 The application is deliberately small operationally: one Node.js process, one SQLite database, one persistent volume, and no external job runner.
@@ -95,6 +96,8 @@ The Entra integration uses Microsoft Graph application credentials to retrieve u
 - member or guest user type;
 - allowed email domains; and
 - wildcard email exclusions.
+
+Synchronization also reads each user's department, which the staff directory shows as the team. Store phone extensions at the end of the Entra business phone, such as `905-555-0100 x250`; the directory shows them in their own column.
 
 Synchronization updates directory-owned values while preserving local roles, audience membership, visibility, applicability, self-service permissions, preferences, and title/location/phone overrides.
 

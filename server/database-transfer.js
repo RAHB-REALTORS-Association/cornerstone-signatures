@@ -4,14 +4,13 @@ import path from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 import { HttpError } from './errors.js';
 import { safeTemplateHtml } from './validation.js';
-import { SCHEMA_VERSION } from './db.js';
+import { PREVIOUS_SCHEMA_VERSIONS, SCHEMA_VERSION, upgradeStaffColumns } from './db.js';
 
 const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'binary');
 const LEGACY_IMPORT_VERSION = 13;
-const PREVIOUS_V2_VERSION = 200;
 const TABLE_COLUMNS = Object.freeze({
   schema_migrations: ['version', 'applied_at'],
-  staff: ['id', 'email', 'first_name', 'last_name', 'title', 'phone', 'visible', 'applicable', 'created_at', 'updated_at', 'entra_object_id', 'entra_title', 'title_override', 'office_location', 'entra_office_location', 'office_location_override', 'entra_phone', 'phone_override', 'directory_source', 'directory_synced_at', 'directory_account_enabled', 'can_self_opt_out', 'self_opted_out', 'can_choose_tagline', 'tagline_key', 'designation_keys_json', 'signature_identity_mode', 'photo_data_url'],
+  staff: ['id', 'email', 'first_name', 'last_name', 'title', 'phone', 'visible', 'applicable', 'created_at', 'updated_at', 'entra_object_id', 'entra_title', 'title_override', 'office_location', 'entra_office_location', 'office_location_override', 'entra_phone', 'phone_override', 'directory_source', 'directory_synced_at', 'directory_account_enabled', 'can_self_opt_out', 'self_opted_out', 'can_choose_tagline', 'tagline_key', 'designation_keys_json', 'signature_identity_mode', 'photo_data_url', 'entra_department'],
   role_grants: ['staff_id', 'role', 'granted_by', 'granted_at'],
   signature_templates: ['id', 'name', 'html', 'revision', 'created_by', 'updated_by', 'created_at', 'updated_at', 'source_mjml', 'deleted_at'],
   audiences: ['id', 'name', 'description', 'created_by', 'updated_by', 'created_at', 'updated_at', 'deleted_at', 'historical_name'],
@@ -40,15 +39,14 @@ function inspectBackup(file, actor) {
 
     const versions = candidate.prepare('SELECT version FROM schema_migrations').all().map((row) => Number(row.version));
     const isV2 = versions.includes(SCHEMA_VERSION) && versions.every((version) => version <= SCHEMA_VERSION);
-    const isPreviousV2 = versions.includes(PREVIOUS_V2_VERSION) && versions.every((version) => version <= SCHEMA_VERSION);
+    const isPreviousV2 = PREVIOUS_SCHEMA_VERSIONS.some((version) => versions.includes(version)) && versions.every((version) => version <= SCHEMA_VERSION);
     const isLatestV1 = versions.includes(LEGACY_IMPORT_VERSION) && versions.every((version) => version <= LEGACY_IMPORT_VERSION);
     if (!isV2 && !isPreviousV2 && !isLatestV1) {
       throw new HttpError(400, 'incompatible_database_backup', 'Only Cornerstone Signatures v2 backups and latest Siggen schema-13 exports can be imported.');
     }
 
     if (!isV2) {
-      const staffColumns = new Set(candidate.prepare('PRAGMA table_info(staff)').all().map((row) => row.name));
-      if (!staffColumns.has('designation_keys_json')) candidate.exec("ALTER TABLE staff ADD COLUMN designation_keys_json TEXT NOT NULL DEFAULT '[]'");
+      upgradeStaffColumns(candidate);
       candidate.exec(`CREATE TABLE IF NOT EXISTS signature_analytics (
         day TEXT NOT NULL,client_family TEXT NOT NULL,client_version TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,
         usage_type TEXT NOT NULL CHECK (usage_type IN ('primary','alternate_from')),delivery_count INTEGER NOT NULL DEFAULT 0,

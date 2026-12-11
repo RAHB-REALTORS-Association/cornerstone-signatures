@@ -3,9 +3,10 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DEFAULT_TEMPLATE } from './seed.js';
 import { HttpError } from './errors.js';
+import { splitPhoneExtension } from './phone.js';
 
-export const SCHEMA_VERSION = 210;
-const PREVIOUS_SCHEMA_VERSION = 200;
+export const SCHEMA_VERSION = 211;
+export const PREVIOUS_SCHEMA_VERSIONS = Object.freeze([200, 210]);
 
 const schema = `
 PRAGMA foreign_keys = ON;
@@ -16,7 +17,7 @@ CREATE TABLE IF NOT EXISTS staff (
   visible INTEGER NOT NULL DEFAULT 1 CHECK (visible IN (0,1)), applicable INTEGER NOT NULL DEFAULT 1 CHECK (applicable IN (0,1)),
   entra_object_id TEXT, entra_title TEXT NOT NULL DEFAULT '', title_override TEXT,
   office_location TEXT NOT NULL DEFAULT '', entra_office_location TEXT NOT NULL DEFAULT '', office_location_override TEXT,
-  entra_phone TEXT NOT NULL DEFAULT '', phone_override TEXT,
+  entra_phone TEXT NOT NULL DEFAULT '', phone_override TEXT, entra_department TEXT NOT NULL DEFAULT '',
   directory_source TEXT NOT NULL DEFAULT 'manual', directory_synced_at TEXT, directory_account_enabled INTEGER,
   can_self_opt_out INTEGER NOT NULL DEFAULT 0 CHECK (can_self_opt_out IN (0,1)),
   self_opted_out INTEGER NOT NULL DEFAULT 0 CHECK (self_opted_out IN (0,1)),
@@ -99,18 +100,13 @@ export function openDatabase(databasePath, { initialItAdmins = [] } = {}) {
   if (hasMigrationTable) {
     versions = db.prepare('SELECT version FROM schema_migrations').all().map((row) => Number(row.version));
     if (versions.length && (!versions.every((version) => version <= SCHEMA_VERSION)
-      || (!versions.includes(SCHEMA_VERSION) && !versions.includes(PREVIOUS_SCHEMA_VERSION)))) {
+      || (!versions.includes(SCHEMA_VERSION) && !PREVIOUS_SCHEMA_VERSIONS.some((version) => versions.includes(version))))) {
       db.close();
       throw new Error('This database is not compatible with Cornerstone Signatures v2.1. Import a supported v2 or schema-13 v1 export from Admin > Manage.');
     }
   }
   db.exec(schema);
-  if (versions.includes(PREVIOUS_SCHEMA_VERSION) && !versions.includes(SCHEMA_VERSION)) {
-    const staffColumns = new Set(db.prepare('PRAGMA table_info(staff)').all().map((row) => row.name));
-    if (!staffColumns.has('designation_keys_json')) {
-      db.exec("ALTER TABLE staff ADD COLUMN designation_keys_json TEXT NOT NULL DEFAULT '[]'");
-    }
-  }
+  if (versions.length && !versions.includes(SCHEMA_VERSION)) upgradeStaffColumns(db);
   db.prepare('INSERT OR IGNORE INTO schema_migrations(version) VALUES (?)').run(SCHEMA_VERSION);
   db.prepare(`INSERT INTO signature_templates(name,html,created_by,updated_by)
     SELECT 'Default signature', ?, 'system', 'system' WHERE NOT EXISTS (SELECT 1 FROM signature_templates)`).run(DEFAULT_TEMPLATE);
@@ -119,6 +115,12 @@ export function openDatabase(databasePath, { initialItAdmins = [] } = {}) {
     db.prepare(`INSERT OR IGNORE INTO role_grants(staff_id,role,granted_by) SELECT id,'it_admin','bootstrap' FROM staff WHERE email=?`).run(email);
   }
   return db;
+}
+
+export function upgradeStaffColumns(db) {
+  const staffColumns = new Set(db.prepare('PRAGMA table_info(staff)').all().map((row) => row.name));
+  if (!staffColumns.has('designation_keys_json')) db.exec("ALTER TABLE staff ADD COLUMN designation_keys_json TEXT NOT NULL DEFAULT '[]'");
+  if (!staffColumns.has('entra_department')) db.exec("ALTER TABLE staff ADD COLUMN entra_department TEXT NOT NULL DEFAULT ''");
 }
 
 export function getStaffByEmail(db, email) {
@@ -174,6 +176,29 @@ export function listStaff(db) {
   const byId = new Map();
   for (const row of roles) byId.set(row.staff_id, [...(byId.get(row.staff_id) || []), row]);
   return staff.map((person) => ({ ...hydrateStaff(person), roles: (byId.get(person.id) || []).map((r) => r.role) }));
+}
+
+// The staff-facing directory lists everyone visible in the picker whose
+// Entra account is still enabled. Signature-only fields are left out.
+export function listDirectory(db) {
+  return listStaff(db)
+    .filter((person) => person.visible && person.directory_account_enabled !== false)
+    .map((person) => {
+      const { number, extension } = splitPhoneExtension(person.phone);
+      return {
+        id: person.id,
+        firstName: person.first_name,
+        lastName: person.last_name,
+        displayName: `${person.first_name} ${person.last_name}`.trim() || person.email,
+        title: person.title,
+        department: person.department,
+        officeLocation: person.office_location,
+        email: person.email,
+        phone: number,
+        extension,
+        photo: person.photo_data_url || null,
+      };
+    });
 }
 
 export function updateStaffFlags(db, id, changes, actor) {
@@ -303,6 +328,7 @@ function hydrateStaff(person) {
     title: person.title_override ?? (person.entra_title || person.title),
     office_location: person.office_location_override ?? (person.entra_office_location || person.office_location),
     phone: person.phone_override ?? (person.entra_phone || person.phone),
+    department: person.entra_department || '',
     visible: Boolean(person.visible),
     applicable: Boolean(person.applicable),
     can_self_opt_out: Boolean(person.can_self_opt_out),

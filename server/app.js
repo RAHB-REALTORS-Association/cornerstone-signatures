@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { createAccessAuthenticator, createAdminAuthenticator, requireAnyRole, requireRole } from './auth.js';
 import { HttpError } from './errors.js';
-import { audit, cancelScheduledDeployment, deleteAudience, deleteStaffBulk, deleteTemplate, getDeploymentForStaff, getSignatureAnalytics, getSignatureDeliveryCount, getStaffByEmail, listAudiences, listDeployments, listScheduledDeployments, listStaff, publishTemplate, recordSignatureDelivery, replaceRoles, saveAudience, scheduleTemplate, unpublishDeployment, updateDeploymentPriority, updateSelfPreferences, updateStaffFlags, updateStaffFlagsBulk, updateStaffProfilesBulk } from './db.js';
+import { audit, cancelScheduledDeployment, deleteAudience, deleteStaffBulk, deleteTemplate, getDeploymentForStaff, getSignatureAnalytics, getSignatureDeliveryCount, getStaffByEmail, listAudiences, listDirectory, listDeployments, listScheduledDeployments, listStaff, publishTemplate, recordSignatureDelivery, replaceRoles, saveAudience, scheduleTemplate, unpublishDeployment, updateDeploymentPriority, updateSelfPreferences, updateStaffFlags, updateStaffFlagsBulk, updateStaffProfilesBulk } from './db.js';
 import { renderTemplate } from './template.js';
 import { blockDirectoryStaff, getDirectorySettings, saveDirectorySettings, syncDirectoryUsers } from './entra.js';
 import { compileMjml } from './mjml.js';
@@ -154,6 +154,15 @@ export function createApp({ db, auth = {}, microsoftUserResolver, directoryProvi
     const canAccessAdmin = Boolean(authenticatedUser?.roles?.some((role) => ['it_admin', 'communications_editor'].includes(role)));
     res.set('Cache-Control', 'private, no-store');
     res.json({ identity: req.identity, currentUser, canAccessAdmin, taglineOptions: listTaglines(db), designationOptions: getManageSettings(db).designationOptions, branding: publicBranding(), users });
+  });
+  app.get('/api/directory', createAccessAuthenticator(auth), (req, res) => {
+    const settings = getManageSettings(db);
+    res.set('Cache-Control', 'private, no-store');
+    res.json({
+      organizationName: settings.organizationName,
+      lastSyncedAt: db.prepare("SELECT MAX(directory_synced_at) AS value FROM staff WHERE directory_source='entra'").get().value || null,
+      staff: listDirectory(db),
+    });
   });
   app.patch('/api/picker/preferences', createAccessAuthenticator(auth), (req, res) => {
     const origin = req.get('origin');
@@ -667,6 +676,10 @@ export function createApp({ db, auth = {}, microsoftUserResolver, directoryProvi
     index: 'index.html',
     setHeaders: (res) => res.set('Cache-Control', 'private, no-store'),
   }));
+  app.get('/directory', (_req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.sendFile(path.join(publicRoot, 'directory.html'));
+  });
   app.get('/', (_req, res) => {
     res.set('Cache-Control', 'private, no-store');
     res.sendFile(path.join(publicRoot, 'index.html'));

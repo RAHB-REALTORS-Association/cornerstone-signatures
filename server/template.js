@@ -1,3 +1,5 @@
+import { splitPhoneExtension } from './phone.js';
+
 const tokenPattern = /{{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*}}/g;
 
 export function orderedLocations(officeLocation, mappings = []) {
@@ -25,12 +27,15 @@ export function escapeHtml(value) {
 }
 
 export function renderTemplate(html, user, tagline = null, branding = {}, customTags = {}) {
+  const { number: phoneNumber, extension } = splitPhoneExtension(user.phone);
   const values = {
     firstName: user.first_name,
     lastName: user.last_name,
     displayName: `${user.first_name} ${user.last_name}`.trim(),
     title: user.title,
     phone: user.phone,
+    phoneNumber,
+    extension,
     officeLocation: user.office_location,
     locations: orderedLocations(user.office_location, branding.locationMappings),
     email: user.email,

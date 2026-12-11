@@ -36,7 +36,7 @@ COPY admin ./admin
 COPY static ./static
 COPY outlook-addin ./outlook-addin
 COPY --from=addin-build /app/outlook-addin/dist ./outlook-addin/dist
-COPY index.html README.md ./
+COPY index.html directory.html README.md ./
 
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node

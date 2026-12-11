@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b224e">
+  <title>Staff directory</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/outlook-addin/assets/icon-32.png">
+  <link rel="apple-touch-icon" href="/outlook-addin/assets/icon-128.png">
+  <link rel="stylesheet" href="/static/style.css?v=2.2.0">
+</head>
+<body>
+  <header class="header-container">
+    <a class="site-brand" href="/directory" aria-label="Staff directory home">
+      <img class="brand-icon" src="/outlook-addin/assets/icon-80.png" alt="">
+      <span><strong>Cornerstone Signatures</strong><small>Staff directory</small></span>
+    </a>
+    <div class="header-actions">
+      <a class="admin-link nav-link" href="/"><span>My signature</span></a>
+      <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch colour theme"><span class="theme-icon">🌙</span></button>
+    </div>
+  </header>
+  <main class="container">
+    <section class="page-intro">
+      <span class="eyebrow">Updated automatically from Microsoft 365</span>
+      <h1 id="directoryTitle">Staff directory</h1>
+      <p id="directoryDescription">Find a colleague's extension, team, office, and contact details.</p>
+    </section>
+    <section class="picker-card directory-card">
+      <div class="directory-controls">
+        <div class="form-group"><label for="directorySearch">Search</label><input id="directorySearch" class="form-input" type="search" placeholder="Name, title, team, extension…" autocomplete="off"></div>
+        <div class="form-group"><label for="officeFilter">Office</label><select id="officeFilter" class="form-input"><option value="">All offices</option></select></div>
+        <div class="form-group"><label for="teamFilter">Team</label><select id="teamFilter" class="form-input"><option value="">All teams</option></select></div>
+      </div>
+      <p id="directoryStatus" class="directory-status" role="status">Loading…</p>
+      <div class="directory-table-wrap">
+        <table class="directory-table" hidden>
+          <thead><tr><th scope="col">Name</th><th scope="col">Team</th><th scope="col">Office</th><th scope="col">Ext.</th><th scope="col">Phone</th></tr></thead>
+          <tbody id="directoryRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <footer class="footer"><p>Details come from Microsoft 365. Ask IT to correct anything that is wrong. <a href="/source">Source code</a> is available under AGPL-3.0.</p></footer>
+  </main>
+  <script src="/static/directory.js?v=2.2.0"></script>
+</body>
+</html>
