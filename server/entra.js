@@ -109,9 +109,9 @@ export function syncDirectoryUsers(db, users, filters, actor, defaults = {}) {
   try {
     const byObjectId = db.prepare('SELECT * FROM staff WHERE entra_object_id=?');
     const byEmail = db.prepare('SELECT * FROM staff WHERE email=? COLLATE NOCASE');
-    const insert = db.prepare(`INSERT INTO staff(email,first_name,last_name,title,phone,office_location,entra_object_id,entra_title,entra_phone,entra_office_location,directory_source,directory_synced_at,directory_account_enabled,photo_data_url,visible,applicable,can_self_opt_out,can_choose_tagline,signature_identity_mode)
-      VALUES (?,?,?,?,?,?,?,?,?,?,'entra',CURRENT_TIMESTAMP,?,?,?,?,?,?,?)`);
-    const update = db.prepare(`UPDATE staff SET email=?,first_name=?,last_name=?,entra_object_id=?,entra_title=?,entra_phone=?,entra_office_location=?,directory_source='entra',directory_synced_at=CURRENT_TIMESTAMP,directory_account_enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`);
+    const insert = db.prepare(`INSERT INTO staff(email,first_name,last_name,title,phone,office_location,entra_object_id,entra_title,entra_phone,entra_office_location,entra_department,directory_source,directory_synced_at,directory_account_enabled,photo_data_url,visible,applicable,can_self_opt_out,can_choose_tagline,signature_identity_mode)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,'entra',CURRENT_TIMESTAMP,?,?,?,?,?,?,?)`);
+    const update = db.prepare(`UPDATE staff SET email=?,first_name=?,last_name=?,entra_object_id=?,entra_title=?,entra_phone=?,entra_office_location=?,entra_department=?,directory_source='entra',directory_synced_at=CURRENT_TIMESTAMP,directory_account_enabled=?,updated_at=CURRENT_TIMESTAMP WHERE id=?`);
     const updatePhoto = db.prepare('UPDATE staff SET photo_data_url=? WHERE id=?');
     for (const user of accepted) {
       const firstName = String(user.givenName || '').trim();
@@ -119,13 +119,14 @@ export function syncDirectoryUsers(db, users, filters, actor, defaults = {}) {
       const title = String(user.jobTitle || '').trim();
       const phone = String(user.businessPhones?.[0] || user.mobilePhone || '').trim();
       const officeLocation = String(user.officeLocation || '').trim();
+      const department = String(user.department || '').trim();
       const existing = (user.id && byObjectId.get(user.id)) || byEmail.get(user.email);
       if (!existing) {
         const displayParts = String(user.displayName || '').trim().split(/\s+/);
-        insert.run(user.email, firstName || displayParts[0] || user.email.split('@')[0], lastName || displayParts.slice(1).join(' '), title, phone, officeLocation, user.id || null, title, phone, officeLocation, Number(user.accountEnabled !== false), user.photoDataUrl ?? null, Number(defaults.visible ?? true), Number(defaults.applicable ?? true), Number(defaults.canSelfOptOut ?? false), Number(defaults.canChooseTagline ?? false), defaults.signatureIdentityMode ?? 'signed_in');
+        insert.run(user.email, firstName || displayParts[0] || user.email.split('@')[0], lastName || displayParts.slice(1).join(' '), title, phone, officeLocation, user.id || null, title, phone, officeLocation, department, Number(user.accountEnabled !== false), user.photoDataUrl ?? null, Number(defaults.visible ?? true), Number(defaults.applicable ?? true), Number(defaults.canSelfOptOut ?? false), Number(defaults.canChooseTagline ?? false), defaults.signatureIdentityMode ?? 'signed_in');
         created += 1;
       } else {
-        update.run(user.email, firstName || existing.first_name, lastName || existing.last_name, user.id || existing.entra_object_id, title, phone, officeLocation, Number(user.accountEnabled !== false), existing.id);
+        update.run(user.email, firstName || existing.first_name, lastName || existing.last_name, user.id || existing.entra_object_id, title, phone, officeLocation, department, Number(user.accountEnabled !== false), existing.id);
         // A missing property means Graph failed transiently, so retain the last
         // good image. An explicit null means the user no longer has a photo.
         if (user.photoDataUrl !== undefined) updatePhoto.run(user.photoDataUrl, existing.id);
@@ -151,7 +152,7 @@ export function createGraphDirectoryProvider({ tenantId, clientId, clientSecret,
     if (!tokenResponse.ok) throw new HttpError(502, 'graph_auth_failed', 'Microsoft Graph application authentication failed.');
     const { access_token: accessToken } = await tokenResponse.json();
     const users = [];
-    let url = 'https://graph.microsoft.com/v1.0/users?$select=id,accountEnabled,userType,givenName,surname,displayName,jobTitle,officeLocation,mail,userPrincipalName,businessPhones,mobilePhone&$top=999';
+    let url = 'https://graph.microsoft.com/v1.0/users?$select=id,accountEnabled,userType,givenName,surname,displayName,jobTitle,department,officeLocation,mail,userPrincipalName,businessPhones,mobilePhone&$top=999';
     while (url) {
       const response = await fetchImpl(url, { headers: { authorization: `Bearer ${accessToken}` } });
       if (!response.ok) throw new HttpError(502, 'graph_directory_failed', `Microsoft Graph directory request failed with HTTP ${response.status}.`);

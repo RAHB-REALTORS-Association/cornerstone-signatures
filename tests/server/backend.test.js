@@ -11,6 +11,7 @@ import { safeTemplateHtml } from '../../server/validation.js';
 import { compileMjml } from '../../server/mjml.js';
 import { createGraphDirectoryProvider } from '../../server/entra.js';
 import { saveManageSettings } from '../../server/manage-settings.js';
+import { splitPhoneExtension } from '../../server/phone.js';
 import { runScheduledDirectorySync } from '../../server/directory-scheduler.js';
 
 describe('Cornerstone Signatures backend', () => {
@@ -37,7 +38,7 @@ describe('Cornerstone Signatures backend', () => {
     }
 
     directoryUsers = [
-      { id: 'entra-jane', accountEnabled: true, userType: 'Member', givenName: 'Jane', surname: 'Doe', displayName: 'Jane Doe', jobTitle: 'Director', officeLocation: 'Regional Office', mail: 'jane.doe@example.com', businessPhones: ['+1 555 010 0123 x 123'], photoDataUrl: 'data:image/jpeg;base64,amFuZQ==' },
+      { id: 'entra-jane', accountEnabled: true, userType: 'Member', givenName: 'Jane', surname: 'Doe', displayName: 'Jane Doe', jobTitle: 'Director', department: 'Leadership', officeLocation: 'Regional Office', mail: 'jane.doe@example.com', businessPhones: ['+1 555 010 0123 x 123'], photoDataUrl: 'data:image/jpeg;base64,amFuZQ==' },
       { id: 'entra-service', accountEnabled: true, userType: 'Member', displayName: 'Service Account', mail: 'service-bot@example.com' },
       { id: 'entra-guest', accountEnabled: true, userType: 'Guest', displayName: 'Guest', mail: 'guest@example.com' },
     ];
@@ -122,7 +123,7 @@ describe('Cornerstone Signatures backend', () => {
     legacy = new DatabaseSync(databasePath);
     legacy.exec(`DROP TABLE signature_analytics;
       ALTER TABLE staff DROP COLUMN designation_keys_json;
-      DELETE FROM schema_migrations WHERE version=210;
+      DELETE FROM schema_migrations WHERE version>=210;
       INSERT OR IGNORE INTO schema_migrations(version) VALUES (200)`);
     legacy.close();
 
@@ -131,11 +132,51 @@ describe('Cornerstone Signatures backend', () => {
       assert.equal(upgraded.prepare(`SELECT title FROM staff WHERE email='legacy@example.com'`).get().title, 'Director');
       assert.ok(upgraded.prepare('PRAGMA table_info(staff)').all().some((column) => column.name === 'designation_keys_json'));
       assert.ok(upgraded.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='signature_analytics'").get());
-      assert.ok(upgraded.prepare('SELECT 1 FROM schema_migrations WHERE version=210').get());
+      assert.ok(upgraded.prepare('PRAGMA table_info(staff)').all().some((column) => column.name === 'entra_department'));
+      assert.ok(upgraded.prepare('SELECT 1 FROM schema_migrations WHERE version=211').get());
     } finally {
       upgraded.close();
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+
+  it('upgrades a version 2.1 database by adding the Entra department column', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'siggen-v21-upgrade-'));
+    const databasePath = path.join(directory, 'siggen.db');
+    let legacy = openDatabase(databasePath);
+    legacy.prepare(`INSERT INTO staff(email,first_name,last_name) VALUES ('legacy@example.com','Legacy','Person')`).run();
+    legacy.close();
+    legacy = new DatabaseSync(databasePath);
+    legacy.exec(`ALTER TABLE staff DROP COLUMN entra_department;
+      DELETE FROM schema_migrations WHERE version=211;
+      INSERT OR IGNORE INTO schema_migrations(version) VALUES (210)`);
+    legacy.close();
+
+    const upgraded = openDatabase(databasePath);
+    try {
+      assert.equal(upgraded.prepare(`SELECT entra_department FROM staff WHERE email='legacy@example.com'`).get().entra_department, '');
+      assert.ok(upgraded.prepare('SELECT 1 FROM schema_migrations WHERE version=211').get());
+    } finally {
+      upgraded.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('splits extensions from Entra business phone strings', () => {
+    for (const [input, number, extension] of [
+      ['905-529-8101 x250', '905-529-8101', '250'],
+      ['905-529-8101x250', '905-529-8101', '250'],
+      ['905-529-8101 ext. 250', '905-529-8101', '250'],
+      ['905-529-8101, Ext 250', '905-529-8101', '250'],
+      ['905-529-8101 extension 250', '905-529-8101', '250'],
+      ['tel:+19055298101;ext=250', 'tel:+19055298101', '250'],
+      ['905-529-8101 #250', '905-529-8101', '250'],
+      ['519-584-1142', '519-584-1142', ''],
+      ['x250', 'x250', ''],
+      ['', '', ''],
+    ]) assert.deepEqual(splitPhoneExtension(input), { number, extension }, input);
+    assert.equal(renderTemplate('{{phoneNumber}} ext. {{extension}} / {{phone}}', { first_name: '', last_name: '', phone: '905-529-8101 x250' }),
+      '905-529-8101 ext. 250 / 905-529-8101 x250');
   });
 
   it('generates Office add-in discovery metadata from server configuration', async () => {
@@ -328,6 +369,7 @@ describe('Cornerstone Signatures backend', () => {
     assert.equal(jane.phone, '+1 555 010 0123 x 123');
     assert.equal(jane.directory_source, 'entra');
     assert.equal(jane.photo_data_url, 'data:image/jpeg;base64,amFuZQ==');
+    assert.equal(jane.department, 'Leadership');
 
     result = await request(`/api/admin/users/${jane.id}`, {
       method: 'PATCH', headers: { 'content-type': 'application/json', origin: 'https://signatures.test' },
@@ -340,6 +382,29 @@ describe('Cornerstone Signatures backend', () => {
     assert.equal(jane.entra_title, 'Vice President');
     assert.equal(jane.title, 'Acting Director');
     assert.equal(result.body.result.updated, 1);
+  });
+
+  it('lists visible, enabled staff with extensions in the staff directory', async () => {
+    const { response, body } = await request('/api/directory');
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.ok(body.lastSyncedAt);
+    const jane = body.staff.find((person) => person.email === 'jane.doe@example.com');
+    assert.deepEqual({ ...jane, id: undefined }, {
+      id: undefined, firstName: 'Jane', lastName: 'Doe', displayName: 'Jane Doe', title: 'Acting Director', department: 'Leadership',
+      officeLocation: 'Regional Office', email: 'jane.doe@example.com', phone: '+1 555 010 0123', extension: '123', photo: 'data:image/jpeg;base64,amFuZQ==',
+    });
+
+    const person = db.prepare(`SELECT id FROM staff WHERE email='person@example.com'`).get();
+    db.prepare('UPDATE staff SET visible=0 WHERE id=?').run(person.id);
+    db.prepare(`UPDATE staff SET directory_account_enabled=0 WHERE email='jane.doe@example.com'`).run();
+    try {
+      const hidden = await request('/api/directory');
+      assert.ok(!hidden.body.staff.some((entry) => ['person@example.com', 'jane.doe@example.com'].includes(entry.email)));
+    } finally {
+      db.prepare('UPDATE staff SET visible=1 WHERE id=?').run(person.id);
+      db.prepare(`UPDATE staff SET directory_account_enabled=1 WHERE email='jane.doe@example.com'`).run();
+    }
   });
 
   it('downloads Graph thumbnails only for directory users accepted by the configured filters', async () => {
@@ -683,6 +748,7 @@ describe('Cornerstone Signatures backend', () => {
     const legacy = new DatabaseSync(legacyPath);
     legacy.exec(`DROP TABLE signature_analytics;
       ALTER TABLE staff DROP COLUMN designation_keys_json;
+      ALTER TABLE staff DROP COLUMN entra_department;
       DELETE FROM schema_migrations;
       INSERT INTO schema_migrations(version) VALUES (13)`);
     legacy.close();
@@ -691,7 +757,7 @@ describe('Cornerstone Signatures backend', () => {
     });
     rmSync(legacyDirectory, { recursive: true, force: true });
     assert.equal(response.status, 200);
-    assert.equal(db.prepare(`SELECT MAX(version) AS version FROM schema_migrations`).get().version, 210);
+    assert.equal(db.prepare(`SELECT MAX(version) AS version FROM schema_migrations`).get().version, 211);
     assert.equal(db.prepare(`SELECT tagline_key FROM staff WHERE email='admin@example.com'`).get().tagline_key, 'in-your-corner');
     assert.equal(db.prepare(`SELECT signature_identity_mode FROM staff WHERE email='admin@example.com'`).get().signature_identity_mode, 'signed_in');
 

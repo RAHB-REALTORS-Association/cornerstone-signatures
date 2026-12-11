@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added a staff directory at `/directory`, behind the same Cloudflare Access sign-in as the signature picker. It lists visible staff with enabled Entra accounts, with search and office/team filters, and updates with every Entra sync.
+- Entra sync now reads each user's department (shown as the team). The database schema moves to version 211; existing 2.0 and 2.1 databases and backups are upgraded in place.
+- Extensions are read from the end of the business phone (`x250`, `ext. 250`, `;ext=250`). New `{{phoneNumber}}` and `{{extension}}` merge tags expose the two parts.
+
 ## 2.1.13
 
 - Updated `@azure/msal-browser` to 5.31.0 and `jose` to 6.3.0, and rebuilt the Outlook add-in bundles.
