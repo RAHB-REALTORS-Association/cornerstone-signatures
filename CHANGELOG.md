@@ -5,6 +5,7 @@
 - Added a staff directory at `/directory`, behind the same Cloudflare Access sign-in as the signature picker. It lists visible staff with enabled Entra accounts, with search and office/team filters, and updates with every Entra sync.
 - Entra sync now reads each user's department (shown as the team). The database schema moves to version 211; existing 2.0 and 2.1 databases and backups are upgraded in place.
 - Extensions are read from the end of the business phone (`x250`, `ext. 250`, `;ext=250`). New `{{phoneNumber}}` and `{{extension}}` merge tags expose the two parts.
+- Pinned the transitive `css-what` dependency (used by MJML through `cheerio` and `svgo`) to 8.1.0 to resolve GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, and GHSA-9j36-46c5-8qff. Version 8 is ESM-only; it loads through Node's `require()` of ES modules, available in every supported Node release.
 
 ## 2.1.13
 
