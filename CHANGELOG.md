@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.14
 
 - Added a staff directory at `/directory`, behind the same Cloudflare Access sign-in as the signature picker. It lists visible staff with enabled Entra accounts, with search and office/team filters, and updates with every Entra sync.
 - Entra sync now reads each user's department (shown as the team). The database schema moves to version 211; existing 2.0 and 2.1 databases and backups are upgraded in place.
