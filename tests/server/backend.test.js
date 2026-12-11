@@ -389,6 +389,7 @@ describe('Cornerstone Signatures backend', () => {
     assert.equal(response.status, 200);
     assert.match(response.headers.get('cache-control'), /no-store/);
     assert.ok(body.lastSyncedAt);
+    assert.equal(body.canAccessAdmin, true);
     const jane = body.staff.find((person) => person.email === 'jane.doe@example.com');
     assert.deepEqual({ ...jane, id: undefined }, {
       id: undefined, firstName: 'Jane', lastName: 'Doe', displayName: 'Jane Doe', title: 'Acting Director', department: 'Leadership',
