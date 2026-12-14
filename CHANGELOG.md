@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Header links on the signature page and staff directory have icons. On phones they become equal-size icon buttons, with their labels kept for screen readers, instead of wrapping text or an empty box.
+
 ## 2.2.0
 
 The staff directory added in 2.1.14 should have started a minor version, so its follow-up changes ship as 2.2.0.
