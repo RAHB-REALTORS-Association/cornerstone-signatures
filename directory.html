@@ -7,9 +7,10 @@
   <title>Staff directory</title>
   <link rel="icon" type="image/png" sizes="32x32" href="/outlook-addin/assets/icon-32.png">
   <link rel="apple-touch-icon" href="/outlook-addin/assets/icon-128.png">
-  <link rel="stylesheet" href="/static/style.css?v=2.2.1">
+  <link rel="stylesheet" href="/static/style.css?v=2.2.1-keyboard">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="header-container">
     <a class="site-brand" href="/directory" aria-label="Staff directory home">
       <img class="brand-icon" src="/outlook-addin/assets/icon-80.png" alt="">
@@ -21,7 +22,7 @@
       <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch colour theme"><span class="theme-icon">🌙</span></button>
     </div>
   </header>
-  <main class="container">
+  <main id="main" class="container" tabindex="-1">
     <section class="page-intro">
       <span class="eyebrow">Updated automatically from Microsoft 365</span>
       <h1 id="directoryTitle">Staff directory</h1>

@@ -63,6 +63,20 @@ button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid rgba(37, 99, 235, .35); outline-offset: 2px; }
 
+.skip-link {
+    position: fixed;
+    top: -80px;
+    left: 12px;
+    z-index: 100;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+.skip-link:focus { top: 12px; }
+
 .header-container {
     min-height: 64px;
     padding: 0 max(24px, calc((100vw - 1080px) / 2));

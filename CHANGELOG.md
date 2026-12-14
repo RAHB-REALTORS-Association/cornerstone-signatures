@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add keyboard skip links to My signature and Staff directory, and make the documentation skip link focus the main content.
+
 ## 2.2.1
 
 - Header links on the signature page and staff directory have icons. On phones they become equal-size icon buttons, with their labels kept for screen readers, instead of wrapping text or an empty box.
