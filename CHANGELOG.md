@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.2
+
+- Updated `@azure/msal-browser` to 5.31.2, `express-rate-limit` to 8.7.6, and `jose` to 6.3.1, and rebuilt the Outlook add-in bundles.
+
 ## 2.2.1
 
 - Header links on the signature page and staff directory have icons. On phones they become equal-size icon buttons, with their labels kept for screen readers, instead of wrapping text or an empty box.
