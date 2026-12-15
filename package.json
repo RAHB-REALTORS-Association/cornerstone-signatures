@@ -17,12 +17,12 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@azure/msal-browser": "5.31.0",
+    "@azure/msal-browser": "5.31.2",
     "express": "5.3.0",
-    "express-rate-limit": "8.7.5",
+    "express-rate-limit": "8.7.6",
     "grapesjs": "0.23.9",
     "grapesjs-mjml": "1.0.8",
-    "jose": "6.3.0",
+    "jose": "6.3.1",
     "mjml": "5.4.1"
   },
   "devDependencies": {
