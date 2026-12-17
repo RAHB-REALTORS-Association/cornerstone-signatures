@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3
+
+- Updated transitive `semver` from 7.8.5 to 7.8.6 to fix the range-parsing denial-of-service advisory GHSA-rfgr-cjwv-66j6.
+- Organized contribution and security policies and issue/PR templates under `.github`, updated documentation links, and added repository metadata. The AGPL-3.0-only license is unchanged.
+
 ## 2.2.2
 
 - Updated `@azure/msal-browser` to 5.31.2, `express-rate-limit` to 8.7.6, and `jose` to 6.3.1, and rebuilt the Outlook add-in bundles.
