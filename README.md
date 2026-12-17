@@ -230,8 +230,8 @@ Pull requests and pushes to `main` run the test suite, rebuild the Outlook bundl
 
 - [Deployment guide](docs/DEPLOYMENT.md)
 - [Administrator and user guide](docs/USER_GUIDE.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
+- [Contributing](.github/CONTRIBUTING.md)
+- [Security policy](.github/SECURITY.md)
 - [Changelog](CHANGELOG.md)
 
 ## License
@@ -241,3 +241,8 @@ Cornerstone Signatures is available under AGPL-3.0-only. Organizations requiring
 The complete AGPL-3.0-only terms are included in [LICENSE](LICENSE).
 
 If you run a modified version for users over a network, AGPL-3.0 requires you to offer those users the complete corresponding source for that version. Set `SOURCE_CODE_URL` to the public source tree for the exact deployment, including your modifications.
+
+
+## Contributing and security
+
+See the [contribution guide](.github/CONTRIBUTING.md), [code of conduct](.github/CODE_OF_CONDUCT.md), and [security policy](.github/SECURITY.md). Use issues for bugs and feature requests; report vulnerabilities privately.

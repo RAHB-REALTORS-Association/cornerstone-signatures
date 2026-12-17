@@ -34,5 +34,13 @@
     "css-what": "8.1.0",
     "glob": "14.0.7",
     "minimatch": "11.0.10"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RAHB-REALTORS-Association/cornerstone-signatures.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RAHB-REALTORS-Association/cornerstone-signatures/issues"
+  },
+  "homepage": "https://github.com/RAHB-REALTORS-Association/cornerstone-signatures#readme"
 }

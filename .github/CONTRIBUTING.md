@@ -25,3 +25,8 @@ Both `test (24)` and `test (26)` must pass at the exact PR head SHA; CI includes
 The privileged `workflow_run` job only executes trusted default-branch code, never PR code or dependencies. It uses the short-lived repository token and dispatches CI on `main` after a merge because token-authenticated merges do not trigger push workflows. No new secret or personal token is required. It does not auto-tag, create releases, publish images, or deploy production.
 
 Docker now builds browser bundles from its own locked dependencies. The release workflow also rebuilds them before packaging source artifacts. Refresh committed bundles when preparing a tagged release; future dependency-only auto-merges may leave those repository snapshots unchanged until then.
+
+
+## Community
+
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Open focused pull requests against `main`, describe the resulting behavior, and include verification and deployment notes.
