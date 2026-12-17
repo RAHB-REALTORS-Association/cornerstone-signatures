@@ -230,8 +230,9 @@ Pull requests and pushes to `main` run the test suite, rebuild the Outlook bundl
 
 - [Deployment guide](docs/DEPLOYMENT.md)
 - [Administrator and user guide](docs/USER_GUIDE.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
+- [Contributing](.github/CONTRIBUTING.md)
+- [Security policy](.github/SECURITY.md)
+- [Code of conduct](.github/CODE_OF_CONDUCT.md)
 - [Changelog](CHANGELOG.md)
 
 ## License
