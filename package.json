@@ -17,7 +17,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@azure/msal-browser": "5.31.2",
+    "@azure/msal-browser": "5.32.0",
     "express": "5.3.0",
     "express-rate-limit": "8.7.6",
     "grapesjs": "0.23.9",
