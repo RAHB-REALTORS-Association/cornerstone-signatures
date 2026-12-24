@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.5
+
+- Updated `@azure/msal-browser` to 5.32.0 and rebuilt the Outlook add-in bundles.
+
 ## 2.2.4
 
 - Added overrides pinning transitive HTML-parsing dependencies to patched releases: `parse5` 8.1.1 with matching `parse5-parser-stream` 8.1.1 and `parse5-htmlparser2-tree-adapter` 8.0.2 adapters (GHSA-wp8c-jm64-5g84, denial of service through low-surrogate pairing), `domutils` 4.1.2 (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, and the related deep-document advisories), and `postcss-selector-parser` 7.2.1 (GHSA-67xj-gfww-g738). `npm audit` reports zero vulnerabilities and rendered template output is unchanged.
