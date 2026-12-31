@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.6
+
+- Refreshed security override pins to patched releases: `minimatch` 11.0.25 (GHSA-p9q2-3w37-w9wr, superlinear compile-time CPU denial of service in `mergeRows`), `js-yaml` 4.3.3 (uncontrolled resource consumption), `glob` 15.0.14 (ignore-pattern bypass advisories including the CVE-2026-144291 family), and `js-beautify` 2.1.0. `npm audit` reports zero vulnerabilities and rendered template output is unchanged.
+
 ## 2.2.5
 
 - Updated `@azure/msal-browser` to 5.32.0 and rebuilt the Outlook add-in bundles.
